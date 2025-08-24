@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Чек-лист: Интенсив Системного Аналитика (PWA)</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b1020">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #151a2c;
+      --ink: #e6e8f2;
+      --muted: #a7aec6;
+      --accent: #6ee7b7;
+      --accent-2: #60a5fa;
+      --danger: #f87171;
+      --radius: 16px;
+      --border: 1px solid rgba(255,255,255,.08);
+    }
+    .light {
+      --bg: #f7f8fc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #5b647d;
+      --border: 1px solid rgba(9,12,22,.08);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.55 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      padding: 24px;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    header { display: grid; gap: 10px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: clamp(22px, 3.8vw, 34px); letter-spacing: .2px; }
+    .sub { color: var(--muted); font-size: 15px; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn { appearance: none; border: 0; border-radius: 12px; padding: 10px 14px; color: #0c1222; font-weight: 600; cursor: pointer;
+      background: linear-gradient(180deg, var(--accent) 0%, #34d399 100%); }
+    .btn.secondary { background: linear-gradient(180deg, var(--accent-2) 0%, #3b82f6 100%); color: #061022; }
+    .btn.ghost { background: #202741; color: var(--ink); }
+    .btn.danger { background: linear-gradient(180deg, #fda4a4 0%, var(--danger) 100%); color: #3c0b0b; }
+    .btn:active { transform: translateY(1px); }
+    .spacer { flex: 1; }
+    .panel { background: rgba(255,255,255,.03); border: var(--border); border-radius: var(--radius); padding: 14px 16px; }
+    .progress-wrap { display: grid; gap: 10px; }
+    .progress-bar { height: 10px; background: #202741; border-radius: 999px; overflow: hidden; border: var(--border); }
+    .light .progress-bar { background: #eef2ff; }
+    .progress-bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .25s ease; }
+    .progress-stats { display: flex; gap: 16px; color: var(--muted); font-size: 14px; }
+    .filters { display: flex; gap: 10px; align-items: center; }
+    .theme-toggle { border-radius: 999px; padding: 8px 12px; border: var(--border); background: var(--card); color: var(--ink); cursor: pointer; }
+    .weeks { display: grid; gap: 14px; margin-top: 16px; }
+    details.week { background: var(--card); border: var(--border); border-radius: var(--radius); }
+    details > summary { list-style: none; cursor: pointer; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; }
+    details > summary::-webkit-details-marker { display:none; }
+    .week-title { font-weight: 800; font-size: 18px; }
+    .week-meta { color: var(--muted); font-size: 14px; }
+    .days { padding: 8px 16px 16px; display: grid; gap: 12px; }
+    .day { background: rgba(255,255,255,.03); border: var(--border); border-radius: 12px; padding: 12px; }
+    .day h3 { margin: 0 0 8px; font-size: 16px; }
+    .task { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: start; padding: 6px 0; }
+    .task input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; cursor: pointer; }
+    .task .meta { color: var(--muted); font-size: 13px; }
+    a { color: #93c5fd; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    @media print {
+      body { background: white; color: black; }
+      .btn, .toolbar, .progress-bar, .progress-stats, .filters { display: none !important; }
+      .panel { border: 1px solid #bbb; background: white; }
+      details[open] summary { border-bottom: 1px solid #ddd; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="appRoot">
+    <header>
+      <h1>Чек-лист: Интенсив Системного Аналитика — 28 дней</h1>
+      <div class="sub">Отмечай прогресс по дням. Есть офлайн-режим, тёмная/светлая тема, экспорт/импорт. Примечание: для установки как PWA открой эти файлы по HTTPS (например, GitHub Pages).</div>
+      <div class="toolbar">
+        <button class="btn" id="expandAll">Развернуть все</button>
+        <button class="btn ghost" id="collapseAll">Свернуть все</button>
+        <button class="btn secondary" id="exportBtn">Экспорт прогресса</button>
+        <label class="btn ghost" for="importInput">Импорт прогресса</label>
+        <input type="file" id="importInput" accept="application/json" hidden />
+        <button class="btn danger" id="resetAll">Сбросить всё</button>
+        <span class="spacer"></span>
+        <div class="filters panel">
+          <label style="display:flex;gap:8px;align-items:center;">
+            <input type="checkbox" id="hideCompleted"> Скрывать выполненные задачи
+          </label>
+          <button class="theme-toggle" id="themeToggle" title="Переключить тему">🌙</button>
+        </div>
+      </div>
+      <div class="panel progress-wrap">
+        <div class="progress-bar" aria-label="Общий прогресс">
+          <i id="progressFill"></i>
+        </div>
+        <div class="progress-stats">
+          <div><strong id="doneCount">0</strong>/<span id="totalCount">0</span> задач</div>
+          <div>Готово: <strong id="percent">0%</strong></div>
+        </div>
+      </div>
+    </header>
+    <section class="weeks" id="weeks"></section>
+  </div>
+
+  <script>
+  // ===== RESOURCES =====
+  const RES = {
+    habrSA: 'https://habr.com/ru/articles/453932/',
+    wigers: 'https://www.ozon.ru/product/razrabotka-trebovaniy-k-programmnomu-obespecheniyu-karl-vigers-dzoy-bitti-173935585/',
+    sqlAcademy: 'https://sql-academy.org/',
+    bpmnDemo: 'https://demo.bpmn.io/',
+    metanitUml: 'https://metanit.com/sharp/patterns/1.1.php',
+    postmanLearn: 'https://learning.postman.com/',
+    openweather: 'https://openweathermap.org/api',
+    swagger: 'https://swagger.io/resources/open-api/',
+    savin: 'https://www.litres.ru/roman-savin/testirovanie-dot-com-chernaya-kniga-testerov/',
+    jira: 'https://www.atlassian.com/software/jira/guides',
+    confluence: 'https://www.atlassian.com/software/confluence/guides',
+    drawio: 'https://app.diagrams.net/',
+    pci: 'https://www.pcisecuritystandards.org/',
+    skolkovoSM: 'https://www.youtube.com/watch?v=3oJt1n9Ji2c'
+  };
+
+  // ===== PLAN (detailed) =====
+  const PLAN = [
+    {
+      title: 'Неделя 1 — Роль СА, требования, SQL и API база',
+      days: [
+        { name: 'День 1', tasks: [
+          { t: 'Кто такой системный аналитик: зона ответственности, артефакты.', l: RES.habrSA },
+          { t: 'Сравнить роли BA vs SA vs QA. Составить таблицу отличий (1 стр.).' },
+          { t: 'Настроить рабочее пространство: Notion/Confluence раздел «SA Intensive».' }
+        ]},
+        { name: 'День 2', tasks: [
+          { t: 'Типы требований: бизнес/пользовательские/функциональные/нефункциональные — тезисы.' },
+          { t: 'Книга Вигерса: главы 1–2 (обзор ключевых идей).', l: RES.wigers },
+          { t: 'Собрать шаблон SRS для фичи «Автоплатежи»: цель, акторы, ограничения.' }
+        ]},
+        { name: 'День 3', tasks: [
+          { t: 'SQL: SELECT, WHERE, ORDER BY — решить 20 задач.', l: RES.sqlAcademy },
+          { t: 'JOIN (INNER/LEFT) — решить 10 задач.', l: RES.sqlAcademy },
+          { t: 'Создать файл со сниппетами SQL под типовые запросы.' }
+        ]},
+        { name: 'День 4', tasks: [
+          { t: 'REST-методы: GET/POST/PUT/DELETE — конспект различий и статусов (2xx/4xx/5xx).' },
+          { t: 'Установить Postman. Выполнить 5 запросов к открытому API (auth, query params).', l: RES.postmanLearn },
+          { t: 'Получить ключ и сделать 2 запроса к OpenWeather (текущая погода/прогноз).', l: RES.openweather }
+        ]},
+        { name: 'День 5', tasks: [
+          { t: 'SQL: GROUP BY, агрегаты, HAVING — 15 задач.', l: RES.sqlAcademy },
+          { t: 'Подзапросы — 10 задач.', l: RES.sqlAcademy },
+          { t: 'Заметка: минимальные аналитические метрики для транзакций/балансов.' }
+        ]},
+        { name: 'День 6', tasks: [
+          { t: 'Сбор бизнес-целей фичи «Автоплатежи». Определить KPI и ограничения.' },
+          { t: 'Оформить Vision (1–2 страницы).' },
+          { t: 'Обновить SRS: акторы и сценарии верхнего уровня (черновик).' }
+        ]},
+        { name: 'День 7', tasks: [
+          { t: 'Итог недели: ревизия материалов, список пробелов и план коррекции.' },
+          { t: 'Доделать хвосты/отдых.' }
+        ]}
+      ]
+    },
+    {
+      title: 'Неделя 2 — UML, BPMN, ER-модель, документация',
+      days: [
+        { name: 'День 8', tasks: [
+          { t: 'UML Use Case: акторы и цели для «Интернет-банка». Теория.', l: RES.metanitUml },
+          { t: 'Нарисовать Use Case диаграмму в draw.io.', l: RES.drawio },
+          { t: 'Добавить раздел «Use Cases» в SRS (основные/альтернативные потоки).' }
+        ]},
+        { name: 'День 9', tasks: [
+          { t: 'UML Activity: сценарии «Вход», «Перевод средств» — элементы и нотация.', l: RES.metanitUml },
+          { t: 'Нарисовать Activity диаграмму «Перевод между счетами».', l: RES.drawio }
+        ]},
+        { name: 'День 10', tasks: [
+          { t: 'UML Sequence: сообщения синхр./асинхр., участники, lifelines — теория.', l: RES.metanitUml },
+          { t: 'Нарисовать Sequence «Создание автоплатежа».', l: RES.drawio }
+        ]},
+        { name: 'День 11', tasks: [
+          { t: 'BPMN 2.0: события/задачи/шлюзы — основы нотации.', l: RES.bpmnDemo },
+          { t: 'Построить BPMN «Открытие вклада».', l: RES.bpmnDemo }
+        ]},
+        { name: 'День 12', tasks: [
+          { t: 'ER-диаграмма: Клиент—Счёт—Транзакция (1:M, M:N). Нарисовать модель.', l: RES.drawio },
+          { t: 'SQL: CTE/окна (если доступны) или усилить подзапросы.', l: RES.sqlAcademy }
+        ]},
+        { name: 'День 13', tasks: [
+          { t: 'Оформление Confluence/Jira: создать проект и структуру страниц.', l: RES.confluence },
+          { t: 'Перенести Use Case, диаграммы и ER в документацию.' }
+        ]},
+        { name: 'День 14', tasks: [
+          { t: 'Рефакторинг SRS: глоссарий, определения, нефункциональные требования (безопасность/производительность).' }
+        ]}
+      ]
+    },
+    {
+      title: 'Неделя 3 — Интеграции и тестирование требований',
+      days: [
+        { name: 'День 15', tasks: [
+          { t: 'Форматы данных: JSON vs XML — примеры, pros/cons. Подготовить образцы.' },
+          { t: 'Postman: Collections, Environments, variables — практика.', l: RES.postmanLearn }
+        ]},
+        { name: 'День 16', tasks: [
+          { t: 'Найти публичный Swagger/OpenAPI и пройти 8–10 endpoints.', l: RES.swagger },
+          { t: 'Задокументировать контракт API «Автоплатежи» (черновик): ресурсы, схемы, ошибки.' }
+        ]},
+        { name: 'День 17', tasks: [
+          { t: 'Тест-дизайн (позитив/негатив/границы). Ключевые техники.', l: RES.savin },
+          { t: 'Написать 8–12 тест-кейсов для «Перевод между своими счетами».' }
+        ]},
+        { name: 'День 18', tasks: [
+          { t: 'DFD уровней 0/1 для «Перевод между счетами».', l: RES.drawio },
+          { t: 'Проверить консистентность DFD ↔ Use Case ↔ ER (проследить поток данных).' }
+        ]},
+        { name: 'День 19', tasks: [
+          { t: 'Jira: завести Epic «Автоплатежи», декомпозировать в Stories/Tasks.', l: RES.jira },
+          { t: 'Добавить Acceptance Criteria к ключевым Stories (Given/When/Then).' }
+        ]},
+        { name: 'День 20', tasks: [
+          { t: 'Интеграционные сценарии: платежный сервис ↔ ядро банка — точки интеграции, очереди, ретраи.' },
+          { t: 'Определить идемпотентность, коды ошибок, тайм-ауты, политику повторов.' }
+        ]},
+        { name: 'День 21', tasks: [
+          { t: 'Итог недели: ревью требований и тестов, чек-лист на полноту/непротиворечивость/трассируемость.' }
+        ]}
+      ]
+    },
+    {
+      title: 'Неделя 4 — Системное мышление, безопасность и портфолио-проект',
+      days: [
+        { name: 'День 22', tasks: [
+          { t: 'Системное мышление: 3–5 инсайтов по лекции, где применять в интернет-банке.', l: RES.skolkovoSM },
+          { t: 'Декомпозиция: «Интернет-банк → ЛК → Платежи → Автоплатежи» — дерево.' }
+        ]},
+        { name: 'День 23', tasks: [
+          { t: 'PCI DSS: какие требования влияют на архитектуру и дизайн API.', l: RES.pci },
+          { t: 'НФТ: безопасность, аудит, логирование, SLA/доступность — прописать в SRS.' }
+        ]},
+        { name: 'День 24', tasks: [
+          { t: 'Собрать проект: SRS, UML/BPMN/ER/DFD, API контракт, тест-кейсы — единый пакет.' },
+          { t: 'Трассировка: требование → сценарий → тест (матрица трассируемости).' }
+        ]},
+        { name: 'День 25', tasks: [
+          { t: 'Финализировать страницу проекта в Confluence/Notion (скриншоты диаграмм).', l: RES.confluence },
+          { t: 'Подготовить 5-минутный питч проекта (проблема → решение → ценность → риски).' }
+        ]},
+        { name: 'День 26', tasks: [
+          { t: 'Мок-интервью: 20 вопросов по СА (ролевая тренировка, таймер 30–60 сек/вопрос).' },
+          { t: 'Репетиция демонстрации артефактов (SRS/диаграммы/API/тесты).' }
+        ]},
+        { name: 'День 27', tasks: [
+          { t: 'Резерв/полировка: орфография/структура, единый стиль обозначений и нотаций.' }
+        ]},
+        { name: 'День 28', tasks: [
+          { t: 'Итог: обновить резюме, собрать ссылки на портфолио, список вопросов к менторам.' }
+        ]}
+      ]
+    }
+  ];
+
+  // ===== RENDER =====
+  const weeksEl = document.getElementById('weeks');
+  const KEY = 'pwa_sa_checklist_v1';
+  const THEME_KEY = 'pwa_sa_theme';
+
+  function render() {
+    weeksEl.innerHTML = '';
+    PLAN.forEach((week, wIdx) => {
+      const det = document.createElement('details');
+      det.className = 'week';
+      det.open = (wIdx === 0);
+      const sum = document.createElement('summary');
+      const title = document.createElement('div');
+      title.className = 'week-title';
+      title.textContent = week.title;
+      const meta = document.createElement('div');
+      meta.className = 'week-meta';
+      meta.textContent = `Дней: ${week.days.length}`;
+      sum.appendChild(title); sum.appendChild(meta);
+      det.appendChild(sum);
+
+      const days = document.createElement('div');
+      days.className = 'days';
+
+      week.days.forEach((day, dIdx) => {
+        const dayEl = document.createElement('div');
+        dayEl.className = 'day';
+        const h3 = document.createElement('h3');
+        h3.textContent = day.name;
+        dayEl.appendChild(h3);
+
+        day.tasks.forEach((task, tIdx) => {
+          const id = `w${wIdx+1}-d${dIdx+1}-t${tIdx+1}`;
+          const row = document.createElement('div');
+          row.className = 'task';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.dataset.id = id;
+          row.appendChild(cb);
+
+          const label = document.createElement('div');
+          const strong = document.createElement('div');
+          strong.textContent = task.t;
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          if (task.l) {
+            const a = document.createElement('a');
+            a.href = task.l; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            a.textContent = 'Материал';
+            meta.appendChild(a);
+          } else {
+            meta.textContent = '—';
+          }
+          label.appendChild(strong);
+          label.appendChild(meta);
+          row.appendChild(label);
+
+          const tag = document.createElement('div');
+          tag.className = 'meta';
+          tag.textContent = id;
+          row.appendChild(tag);
+
+          days.appendChild(row);
+        });
+
+        det.appendChild(days);
+      });
+
+      weeksEl.appendChild(det);
+    });
+
+    restoreState();
+    updateProgress();
+    applyHideCompleted();
+  }
+
+  // ===== STATE =====
+  function saveState() {
+    const state = {};
+    document.querySelectorAll('.task input[type="checkbox"]').forEach(cb => {
+      state[cb.dataset.id] = cb.checked;
+    });
+    localStorage.setItem(KEY, JSON.stringify(state));
+  }
+
+  function restoreState() {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    try {
+      const state = JSON.parse(raw);
+      document.querySelectorAll('.task input[type="checkbox"]').forEach(cb => {
+        if (state.hasOwnProperty(cb.dataset.id)) cb.checked = !!state[cb.dataset.id];
+      });
+    } catch (e) { console.warn('Bad state:', e); }
+  }
+
+  function updateProgress() {
+    const boxes = Array.from(document.querySelectorAll('.task input[type="checkbox"]'));
+    const done = boxes.filter(b => b.checked).length;
+    const total = boxes.length;
+    const pct = total ? Math.round(done/total*100) : 0;
+    document.getElementById('doneCount').textContent = done;
+    document.getElementById('totalCount').textContent = total;
+    document.getElementById('percent').textContent = pct + '%';
+    document.getElementById('progressFill').style.width = pct + '%';
+  }
+
+  function applyHideCompleted() {
+    const hide = document.getElementById('hideCompleted').checked;
+    document.querySelectorAll('.task').forEach(task => {
+      const cb = task.querySelector('input[type="checkbox"]');
+      task.style.display = (hide && cb.checked) ? 'none' : '';
+    });
+  }
+
+  // ===== EXPORT / IMPORT / RESET =====
+  function exportProgress() {
+    const raw = localStorage.getItem(KEY) || '{}';
+    const blob = new Blob([raw], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'sa-checklist-progress.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importProgress(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const state = JSON.parse(reader.result);
+        localStorage.setItem(KEY, JSON.stringify(state));
+        restoreState();
+        updateProgress();
+        applyHideCompleted();
+      } catch(e) { alert('Не удалось импортировать файл. Проверь формат.'); }
+    };
+    reader.readAsText(file);
+  }
+
+  function resetAll() {
+    if (!confirm('Сбросить весь прогресс?')) return;
+    localStorage.removeItem(KEY);
+    document.querySelectorAll('.task input[type="checkbox"]').forEach(cb => cb.checked = false);
+    updateProgress();
+    applyHideCompleted();
+  }
+
+  // ===== THEME =====
+  function setTheme(mode) {
+    const root = document.getElementById('appRoot');
+    if (mode === 'light') { root.classList.add('light'); }
+    else { root.classList.remove('light'); }
+    localStorage.setItem(THEME_KEY, mode);
+    document.getElementById('themeToggle').textContent = mode === 'light' ? '🌙' : '☀️';
+  }
+
+  function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved) return setTheme(saved);
+    const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    setTheme(prefersLight ? 'light' : 'dark');
+  }
+
+  // ===== EVENTS =====
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('.task input[type="checkbox"]')) {
+      saveState();
+      updateProgress();
+      if (document.getElementById('hideCompleted').checked) applyHideCompleted();
+    }
+    if (e.target.id === 'hideCompleted') applyHideCompleted();
+  });
+  document.getElementById('expandAll').addEventListener('click', () => {
+    document.querySelectorAll('details.week').forEach(d => d.open = true);
+  });
+  document.getElementById('collapseAll').addEventListener('click', () => {
+    document.querySelectorAll('details.week').forEach(d => d.open = false);
+  });
+  document.getElementById('exportBtn').addEventListener('click', exportProgress);
+  document.getElementById('importInput').addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) importProgress(e.target.files[0]);
+    e.target.value = '';
+  });
+  document.getElementById('resetAll').addEventListener('click', resetAll);
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const isLight = document.getElementById('appRoot').classList.contains('light');
+    setTheme(isLight ? 'dark' : 'light');
+  });
+
+  // ===== INIT =====
+  render();
+  initTheme();
+
+  // ===== PWA REGISTER =====
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('serviceWorker.js');
+  }
+  </script>
+</body>
+</html>
